@@ -1,0 +1,6 @@
+@BabyShopHub.API_HostAddress = http://localhost:5241
+
+GET {{BabyShopHub.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

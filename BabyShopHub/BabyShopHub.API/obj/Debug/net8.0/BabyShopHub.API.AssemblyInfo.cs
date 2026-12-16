@@ -15,7 +15,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("BabyShopHub.API")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+18fe1a1a8193f3d6662f9e588e9ef98ff3f73bea")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+dab2b786b8183b34954fe7e806b068e42aa6686f")]
 [assembly: System.Reflection.AssemblyProductAttribute("BabyShopHub.API")]
 [assembly: System.Reflection.AssemblyTitleAttribute("BabyShopHub.API")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

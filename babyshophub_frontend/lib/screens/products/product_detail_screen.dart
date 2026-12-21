@@ -1,4 +1,4 @@
-// lib/screens/products/product_detail_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
@@ -36,103 +36,78 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final store = ShopScope.watch(context);
     final p = widget.product;
     final wishlisted = store.isWishlisted(p.id);
-    final isWide = MediaQuery.sizeOf(context).width >= 860;
-    final isDesktop = MediaQuery.sizeOf(context).width >= 960;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 860;
 
-    return Scaffold(
-      drawer: !isDesktop ? buildBoutiqueDrawer(context) : null,
-      bottomNavigationBar: buildBoutiqueBottomNav(context, 1),
-      backgroundColor: AppColors.softWhite,
-      body: SafeArea(
+    return BoutiquePageShell(
+      currentRoute: 'SHOP',
+      bottomNavIndex: 1,
+      headerHeight: width >= 960 ? 92 : 82,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 24),
         child: Column(
           children: [
-            const BoutiqueHeaderBar(currentRoute: 'SHOP'),
-            Expanded(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      AppColors.softWhite,
-                      Color(0xFFFDF0F8),
-                      Color(0xFFF6EEFF),
-                    ],
-                  ),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isWide ? 44 : 16,
-                          vertical: 24,
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 44 : 16,
+                vertical: 24,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: Container(
+                    padding: EdgeInsets.all(isWide ? 28 : 18),
+                    decoration: BoxDecoration(
+                      color: AppColors.white.withValues(alpha: 0.95),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: AppColors.borderPink),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.royalPurple.withValues(alpha: 0.12),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
                         ),
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 1120),
-                            child: Container(
-                              padding: EdgeInsets.all(isWide ? 28 : 18),
-                              decoration: BoxDecoration(
-                                color: AppColors.white,
-                                borderRadius: BorderRadius.circular(30),
-                                border: Border.all(color: AppColors.borderPink),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.royalPurple
-                                        .withValues(alpha: 0.12),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: isWide
-                                  ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: BoutiquePhoto(
-                                      url: p.imageUrl,
-                                      height: 380,
-                                      borderRadius:
-                                      BorderRadius.circular(24),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 28),
-                                  Expanded(
-                                    child: _buildDetailsColumn(
-                                      context,
-                                      store,
-                                      p,
-                                      wishlisted,
-                                    ),
-                                  ),
-                                ],
-                              )
-                                  : Column(
-                                children: [
-                                  BoutiquePhoto(
-                                    url: p.imageUrl,
-                                    height: 290,
-                                    width: double.infinity,
-                                    borderRadius: BorderRadius.circular(24),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  _buildDetailsColumn(
-                                    context,
-                                    store,
-                                    p,
-                                    wishlisted,
-                                  ),
-                                ],
-                              ),
-                            ),
+                      ],
+                    ),
+                    child: isWide
+                        ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: BoutiquePhoto(
+                            url: p.imageUrl,
+                            height: 380,
+                            borderRadius: BorderRadius.circular(24),
                           ),
                         ),
-                      ),
-                      const BoutiqueFooter(),
-                    ],
+                        const SizedBox(width: 28),
+                        Expanded(
+                          child: _buildDetailsColumn(
+                            context,
+                            store,
+                            p,
+                            wishlisted,
+                          ),
+                        ),
+                      ],
+                    )
+                        : Column(
+                      children: [
+                        BoutiquePhoto(
+                          url: p.imageUrl,
+                          height: 290,
+                          width: double.infinity,
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                        const SizedBox(height: 20),
+                        _buildDetailsColumn(
+                          context,
+                          store,
+                          p,
+                          wishlisted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -155,7 +130,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         Row(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 5,
+              ),
               decoration: BoxDecoration(
                 color: AppColors.babyPink,
                 borderRadius: BorderRadius.circular(16),
@@ -170,7 +148,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            const Icon(Icons.star_rounded, color: AppColors.starGold, size: 18),
+            const Icon(
+              Icons.star_rounded,
+              color: AppColors.starGold,
+              size: 18,
+            ),
             const SizedBox(width: 4),
             Text(
               '${p.rating} (${p.reviews} reviews)',
@@ -236,6 +218,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           runSpacing: 8,
           children: p.sizes.map((sz) {
             final selected = _selectedSize == sz;
+
             return ChoiceChip(
               label: Text(sz),
               selected: selected,
@@ -245,7 +228,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 fontWeight: FontWeight.w800,
                 color: selected ? AppColors.white : AppColors.deepPurple,
               ),
-              onSelected: (_) => setState(() => _selectedSize = sz),
+              onSelected: (_) {
+                setState(() => _selectedSize = sz);
+              },
             );
           }).toList(),
         ),
@@ -261,8 +246,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             const SizedBox(width: 12),
             IconButton(
-              onPressed: () =>
-                  setState(() => _quantity = _quantity > 1 ? _quantity - 1 : 1),
+              onPressed: () {
+                setState(() {
+                  _quantity = _quantity > 1 ? _quantity - 1 : 1;
+                });
+              },
               icon: const Icon(Icons.remove_circle_outline_rounded),
               color: AppColors.royalPurple,
             ),
@@ -275,7 +263,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
             ),
             IconButton(
-              onPressed: () => setState(() => _quantity++),
+              onPressed: () {
+                setState(() => _quantity++);
+              },
               icon: const Icon(Icons.add_circle_outline_rounded),
               color: AppColors.royalPurple,
             ),
@@ -287,7 +277,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             Expanded(
               child: ElevatedButton.icon(
                 onPressed: () {
-                  store.addToCart(p, size: _selectedSize, quantity: _quantity);
+                  store.addToCart(
+                    p,
+                    size: _selectedSize,
+                    quantity: _quantity,
+                  );
+
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       behavior: SnackBarBehavior.floating,
@@ -298,15 +293,21 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       backgroundColor: AppColors.deepPurple,
                       content: Text(
                         'Added $_quantity × ${p.name} ($_selectedSize) to cart',
-                        style: GoogleFonts.nunito(color: AppColors.white),
+                        style: GoogleFonts.nunito(
+                          color: AppColors.white,
+                        ),
                       ),
                       action: SnackBarAction(
                         label: 'View Cart',
                         textColor: AppColors.bubblegumPink,
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const CartScreen()),
-                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CartScreen(),
+                            ),
+                          );
+                        },
                       ),
                     ),
                   );

@@ -1,32 +1,742 @@
+
 // lib/widgets/boutique_chrome.dart
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../core/constants/app_colors.dart';
-import '../models/boutique_models.dart';
-import '../screens/cart/cart_screen.dart';
-import '../screens/home/home_screen.dart';
-import '../screens/profile/profile_screen.dart';
-import '../screens/products/product_detail_screen.dart';
-import '../screens/products/products_screen.dart';
-import '../screens/tracking/tracking_order_screen.dart';
-import '../screens/wishlist/wishlist_screen.dart';
 import '../services/boutique_store.dart';
 
-// ─── Currency formatter ────────────────────────────────────────────────
-String formatPkr(int amount) {
-  final str = amount.toString();
-  final buf = StringBuffer();
-  for (int i = 0; i < str.length; i++) {
-    buf.write(str[i]);
-    final rem = str.length - 1 - i;
-    if (rem > 0 && rem % 3 == 0) buf.write(',');
+const double kBoutiqueDesktopBreakpoint = 960;
+
+// --------------------------------------------------
+// PRICE FORMATTER
+// --------------------------------------------------
+
+String formatPkr(num amount) {
+  final rounded = amount.round();
+  final digits = rounded.abs().toString();
+  final buffer = StringBuffer();
+
+  for (int i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) {
+      buffer.write(',');
+    }
+    buffer.write(digits[i]);
   }
-  return 'PKR $buf';
+
+  final sign = rounded < 0 ? '-' : '';
+  return 'PKR $sign$buffer';
 }
 
-// ─── Network photo with loader + fallback ──────────────────────────────
+// --------------------------------------------------
+// NAVIGATION
+// --------------------------------------------------
+
+void navigateBoutiqueRoute(
+    BuildContext context,
+    String route, {
+      bool replace = false,
+    }) {
+  final nav = Navigator.of(context);
+  final currentName = ModalRoute.of(context)?.settings.name;
+
+  if (currentName == route) return;
+
+  try {
+    if (route == '/') {
+      nav.pushNamedAndRemoveUntil('/', (r) => false);
+    } else if (replace) {
+      nav.pushReplacementNamed(route);
+    } else {
+      nav.pushNamed(route);
+    }
+  } catch (e) {
+    debugPrint('Boutique navigation failed for "$route": $e');
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text('Route "$route" is not registered in MaterialApp.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// LOGO
+// --------------------------------------------------
+
+class BoutiqueLogoBadge extends StatelessWidget {
+  final double height;
+  final bool showWordmark;
+
+  const BoutiqueLogoBadge({
+    super.key,
+    this.height = 46,
+    this.showWordmark = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          'assets/images/logo.png',
+          height: height,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(
+            Icons.child_friendly_rounded,
+            size: height * 0.72,
+            color: const Color(0xFF4A2574),
+          ),
+        ),
+        if (showWordmark) ...[
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShaderMask(
+                shaderCallback: (bounds) => const LinearGradient(
+                  colors: [
+                    Color(0xFF4A2574),
+                    Color(0xFFFF4D8D),
+                    Color(0xFF7B4CC4),
+                  ],
+                ).createShader(bounds),
+                child: Text(
+                  'BabyShopHub',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: GoogleFonts.fredoka(
+                    fontSize: 23,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// --------------------------------------------------
+// HEADER BAR
+// --------------------------------------------------
+
+class BoutiqueHeaderBar extends StatelessWidget {
+  final String currentRoute;
+
+  const BoutiqueHeaderBar({
+    super.key,
+    required this.currentRoute,
+  });
+
+  static const List<(String, String, String, IconData)> _desktopNavItems = [
+    ('HOME', 'Home', '/', Icons.home_rounded),
+    ('PRODUCTS', 'Shop', '/products', Icons.grid_view_rounded),
+    ('TRACK', 'Track', '/track', Icons.local_shipping_outlined),
+  ];
+
+  bool _matchesCurrent(String routeKey, String route) {
+    final normalized = currentRoute.trim().toUpperCase();
+
+    return normalized == routeKey ||
+        normalized == route.toUpperCase() ||
+        (routeKey == 'PRODUCTS' && normalized == 'SHOP');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ShopScope.watch(context);
+    final width = MediaQuery.sizeOf(context).width;
+    final isDesktop = width >= kBoutiqueDesktopBreakpoint;
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 28 : 12,
+        vertical: 10,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Color(0xFFEBD9F7),
+            Color(0xFFFDF8FC),
+            Color(0xFFEAF4FF),
+            Color(0xFFF8E1F2),
+          ],
+        ),
+        border: Border(
+          bottom: BorderSide(
+            color: Color(0xFFE8C8E6),
+            width: 1,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          if (!isDesktop) ...[
+            _CircleHeaderButton(
+              icon: Icons.menu_rounded,
+              tooltip: 'Menu',
+              onTap: () => Scaffold.maybeOf(context)?.openDrawer(),
+            ),
+            const SizedBox(width: 8),
+          ],
+
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              if (!_matchesCurrent('HOME', '/')) {
+                navigateBoutiqueRoute(context, '/', replace: true);
+              }
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: 2,
+              ),
+              child: BoutiqueLogoBadge(
+                height: isDesktop ? 46 : 40,
+                showWordmark: true,
+              ),
+            ),
+          ),
+
+          const Spacer(),
+
+          if (isDesktop) ...[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: _desktopNavItems.map((item) {
+                final (routeKey, label, route, icon) = item;
+                final isActive = _matchesCurrent(routeKey, route);
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: _DesktopNavPill(
+                    label: label,
+                    icon: icon,
+                    isActive: isActive,
+                    onTap: () {
+                      if (!isActive) {
+                        navigateBoutiqueRoute(
+                          context,
+                          route,
+                          replace: true,
+                        );
+                      }
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+
+            const SizedBox(width: 6),
+
+            _CircleHeaderButton(
+              icon: Icons.person_outline_rounded,
+              tooltip: 'Profile',
+              isActive: _matchesCurrent('PROFILE', '/profile'),
+              onTap: () {
+                if (!_matchesCurrent('PROFILE', '/profile')) {
+                  navigateBoutiqueRoute(
+                    context,
+                    '/profile',
+                    replace: true,
+                  );
+                }
+              },
+            ),
+
+            const SizedBox(width: 8),
+          ],
+
+          _BadgeCircleButton(
+            icon: Icons.favorite_border_rounded,
+            tooltip: 'Wishlist',
+            count: store.wishlistCount,
+            onTap: () => navigateBoutiqueRoute(context, '/wishlist'),
+          ),
+
+          const SizedBox(width: 8),
+
+          _BadgeCircleButton(
+            icon: Icons.shopping_bag_outlined,
+            tooltip: 'Cart',
+            count: store.cartCount,
+            onTap: () => navigateBoutiqueRoute(context, '/cart'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// DESKTOP NAVIGATION PILL
+// --------------------------------------------------
+
+class _DesktopNavPill extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _DesktopNavPill({
+    required this.label,
+    required this.icon,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  State<_DesktopNavPill> createState() => _DesktopNavPillState();
+}
+
+class _DesktopNavPillState extends State<_DesktopNavPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final highlighted = widget.isActive || _hovered;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        decoration: BoxDecoration(
+          color: widget.isActive
+              ? const Color(0xFFF9B8D5)
+              : _hovered
+              ? Colors.white.withValues(alpha: 0.85)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: widget.isActive
+                ? const Color(0xFFEE8BB8)
+                : _hovered
+                ? const Color(0xFFE7C7E6)
+                : Colors.transparent,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 15,
+              vertical: 8,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  widget.icon,
+                  size: 18,
+                  color: widget.isActive
+                      ? const Color(0xFFFF3B7F)
+                      : const Color(0xFF3E1E68),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.label,
+                  style: GoogleFonts.nunito(
+                    fontSize: 13.5,
+                    fontWeight:
+                    highlighted ? FontWeight.w900 : FontWeight.w700,
+                    color: widget.isActive
+                        ? const Color(0xFF6B1D4A)
+                        : const Color(0xFF3E1E68),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// CIRCLE HEADER BUTTON
+// --------------------------------------------------
+
+class _CircleHeaderButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _CircleHeaderButton({
+    required this.icon,
+    required this.tooltip,
+    this.isActive = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: isActive ? const Color(0xFFF9B8D5) : Colors.white,
+        shape: const CircleBorder(),
+        elevation: 0,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isActive
+                    ? const Color(0xFFEE8BB8)
+                    : const Color(0xFFEDD6EC),
+              ),
+            ),
+            child: Icon(
+              icon,
+              color: isActive
+                  ? const Color(0xFFFF3B7F)
+                  : const Color(0xFF3E1E68),
+              size: 22,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// BADGE CIRCLE BUTTON
+// --------------------------------------------------
+
+class _BadgeCircleButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final int count;
+  final VoidCallback onTap;
+
+  const _BadgeCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.count,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _CircleHeaderButton(
+          icon: icon,
+          tooltip: tooltip,
+          onTap: onTap,
+        ),
+
+        if (count > 0)
+          Positioned(
+            top: -3,
+            right: -2,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 1,
+                ),
+                constraints: const BoxConstraints(
+                  minWidth: 18,
+                  minHeight: 18,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF4D79),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: Colors.white,
+                    width: 1.5,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  '$count',
+                  style: GoogleFonts.nunito(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    height: 1.1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// --------------------------------------------------
+// DRAWER
+// --------------------------------------------------
+
+Drawer buildBoutiqueDrawer(BuildContext context) {
+  final items = [
+    (Icons.home_rounded, 'Home', '/'),
+    (Icons.grid_view_rounded, 'Shop', '/products'),
+    (Icons.favorite_border_rounded, 'Wishlist', '/wishlist'),
+    (Icons.shopping_bag_outlined, 'Cart', '/cart'),
+    (Icons.local_shipping_outlined, 'Track Order', '/track'),
+    (Icons.person_outline_rounded, 'Profile', '/profile'),
+  ];
+
+  return Drawer(
+    backgroundColor: const Color(0xFFFDF7FC),
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.symmetric(
+          vertical: 16,
+          horizontal: 12,
+        ),
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 10,
+            ),
+            child: BoutiqueLogoBadge(
+              height: 44,
+              showWordmark: true,
+            ),
+          ),
+
+          const Divider(color: Color(0xFFEAD2EA)),
+
+          ...items.map((item) {
+            final (icon, label, route) = item;
+
+            return ListTile(
+              leading: Icon(
+                icon,
+                color: const Color(0xFFFF3B7F),
+              ),
+              title: Text(
+                label,
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF3E1E68),
+                ),
+              ),
+              trailing: const Icon(
+                Icons.favorite_border_rounded,
+                size: 16,
+                color: Color(0xFFE59EC1),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                navigateBoutiqueRoute(context, route);
+              },
+            );
+          }),
+        ],
+      ),
+    ),
+  );
+}
+
+// --------------------------------------------------
+// BOTTOM NAVIGATION
+// --------------------------------------------------
+
+Widget buildBoutiqueBottomNav(
+    BuildContext context,
+    int currentIndex,
+    ) {
+  const items = [
+    (Icons.home_rounded, 'Home', '/'),
+    (Icons.grid_view_rounded, 'Shop', '/products'),
+    (Icons.local_shipping_outlined, 'Track', '/track'),
+    (Icons.person_outline_rounded, 'Profile', '/profile'),
+  ];
+
+  return Container(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Color(0xFFF6E3F4),
+          Color(0xFFFDF7FC),
+          Color(0xFFEAF3FF),
+        ],
+      ),
+      border: Border(
+        top: BorderSide(color: Color(0xFFEAD2EA)),
+      ),
+    ),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: 6,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: List.generate(items.length, (index) {
+            final (icon, label, route) = items[index];
+            final active = index == currentIndex;
+
+            return InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () {
+                if (!active) {
+                  navigateBoutiqueRoute(
+                    context,
+                    route,
+                    replace: true,
+                  );
+                }
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? const Color(0xFFF9B8D5)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Icon(
+                        icon,
+                        size: 22,
+                        color: active
+                            ? const Color(0xFFFF3B7F)
+                            : const Color(0xFF3E1E68),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      label,
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        fontWeight:
+                        active ? FontWeight.w800 : FontWeight.w600,
+                        color: const Color(0xFF3E1E68),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    ),
+  );
+}
+
+// --------------------------------------------------
+// PAGE SHELL - WITHOUT FOOTER
+// --------------------------------------------------
+
+class BoutiquePageShell extends StatelessWidget {
+  final String currentRoute;
+  final int bottomNavIndex;
+  final double? headerHeight;
+  final Widget child;
+
+  const BoutiquePageShell({
+    super.key,
+    required this.currentRoute,
+    required this.child,
+    this.bottomNavIndex = 0,
+    this.headerHeight,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDesktop =
+        MediaQuery.sizeOf(context).width >= kBoutiqueDesktopBreakpoint;
+
+    return Scaffold(
+      drawer: isDesktop ? null : buildBoutiqueDrawer(context),
+
+      bottomNavigationBar: isDesktop
+          ? null
+          : buildBoutiqueBottomNav(context, bottomNavIndex),
+
+      backgroundColor: AppColors.softWhite,
+
+      body: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                AppColors.softWhite,
+                Color(0xFFFDF0F8),
+                Color(0xFFF6EEFF),
+              ],
+            ),
+          ),
+          child: Column(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: headerHeight ?? 0,
+                ),
+                child: BoutiqueHeaderBar(
+                  currentRoute: currentRoute,
+                ),
+              ),
+
+              Expanded(child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// --------------------------------------------------
+// PRODUCT / BANNER PHOTO
+// --------------------------------------------------
+
 class BoutiquePhoto extends StatelessWidget {
-  final String url;
+  final String? url;
+  final String? source;
   final double? width;
   final double? height;
   final BoxFit fit;
@@ -34,7 +744,8 @@ class BoutiquePhoto extends StatelessWidget {
 
   const BoutiquePhoto({
     super.key,
-    required this.url,
+    this.url,
+    this.source,
     this.width,
     this.height,
     this.fit = BoxFit.cover,
@@ -43,1223 +754,285 @@ class BoutiquePhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final img = Image.network(
-      url,
+    final resolvedSource =
+    (url != null && url!.isNotEmpty) ? url! : (source ?? '');
+
+    Widget fallback() => Container(
       width: width,
       height: height,
-      fit: fit,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return Container(
-          width: width,
-          height: height,
-          color: AppColors.blushSurface,
-          alignment: Alignment.center,
-          child: const SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.royalPurple,
-            ),
-          ),
-        );
-      },
-      errorBuilder: (context, error, stackTrace) => Container(
+      color: const Color(0xFFFDF3F8),
+      alignment: Alignment.center,
+      child: const Icon(
+        Icons.checkroom_rounded,
+        size: 36,
+        color: Color(0xFF8C5AA8),
+      ),
+    );
+
+    Widget image;
+
+    if (resolvedSource.isEmpty) {
+      image = fallback();
+    } else if (resolvedSource.startsWith('http')) {
+      image = Image.network(
+        resolvedSource,
         width: width,
         height: height,
-        color: AppColors.babyPink,
-        alignment: Alignment.center,
-        child: const Icon(
-          Icons.child_care_rounded,
-          color: AppColors.royalPurple,
-          size: 36,
-        ),
-      ),
-    );
-    if (borderRadius != null) {
-      return ClipRRect(borderRadius: borderRadius!, child: img);
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
+    } else {
+      image = Image.asset(
+        resolvedSource,
+        width: width,
+        height: height,
+        fit: fit,
+        errorBuilder: (_, __, ___) => fallback(),
+      );
     }
-    return img;
+
+    if (borderRadius != null) {
+      return ClipRRect(
+        borderRadius: borderRadius!,
+        child: image,
+      );
+    }
+
+    return image;
   }
 }
 
-// ─── Simple centred heading ────────────────────────────────────────────
-class BoutiqueSectionHeading extends StatelessWidget {
-  final String title;
-  const BoutiqueSectionHeading({super.key, required this.title});
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.favorite, size: 15, color: AppColors.darkPink),
-            const SizedBox(width: 10),
-            Text(
-              title,
-              style: GoogleFonts.fredoka(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Icon(Icons.favorite, size: 15, color: AppColors.darkPink),
-          ],
-        ),
-      ],
-    );
+// --------------------------------------------------
+// PRODUCT CARD
+// --------------------------------------------------
+
+class BoutiqueProductCard extends StatelessWidget {
+  final dynamic product;
+  final bool? isWishlisted;
+  final VoidCallback? onTap;
+  final VoidCallback? onToggleWishlist;
+  final VoidCallback? onAddToCart;
+
+  const BoutiqueProductCard({
+    super.key,
+    required this.product,
+    this.isWishlisted,
+    this.onTap,
+    this.onToggleWishlist,
+    this.onAddToCart,
+  });
+
+  num _extractPrice() {
+    try {
+      final value = product.pricePkr;
+      if (value is num) return value;
+    } catch (_) {}
+
+    try {
+      final value = product.price;
+      if (value is num) return value;
+    } catch (_) {}
+
+    return 0;
   }
-}
 
-// ─── Flat, bright header — matches Home page ───────────────────────────
-class BoutiqueHeaderBar extends StatelessWidget {
-  final String currentRoute;
-  const BoutiqueHeaderBar({super.key, this.currentRoute = 'HOME'});
+  String _extractImage() {
+    try {
+      final value = product.imageUrl;
+      if (value is String && value.isNotEmpty) return value;
+    } catch (_) {}
 
-  void _go(BuildContext context, String route, Widget page) {
-    if (currentRoute == route) return;
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => page));
+    try {
+      final value = product.image;
+      if (value is String && value.isNotEmpty) return value;
+    } catch (_) {}
+
+    return '';
   }
 
   @override
   Widget build(BuildContext context) {
     final store = ShopScope.watch(context);
-    final isDesktop = MediaQuery.sizeOf(context).width >= 960;
 
-    return Container(
-      color: AppColors.cloudWhite,
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1240),
-          child: Row(
-            children: [
-              Builder(
-                builder: (ctx) => InkWell(
-                  onTap: () => Scaffold.of(ctx).openDrawer(),
-                  borderRadius: BorderRadius.circular(22),
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.borderPink),
-                    ),
-                    child: const Icon(
-                      Icons.menu_rounded,
-                      color: AppColors.deepPlum,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: InkWell(
-                  onTap: () => Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (_) => const HomeScreen()),
-                        (_) => false,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              'BabyShopHub',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.fredoka(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.deepPlum,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.favorite_rounded,
-                            size: 14,
-                            color: AppColors.royalPurple,
-                          ),
-                        ],
-                      ),
-                      Text(
-                        'Little Happiness, Big Smiles ♡',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.nunito(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.royalPurple,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (isDesktop) ...[
-                _HeaderLink(
-                  label: 'HOME',
-                  active: currentRoute == 'HOME',
-                  onTap: () => Navigator.pushAndRemoveUntil(
-                    context,
-                    MaterialPageRoute(builder: (_) => const HomeScreen()),
-                        (_) => false,
-                  ),
-                ),
-                _HeaderLink(
-                  label: 'SHOP',
-                  active: currentRoute == 'SHOP',
-                  onTap: () => _go(context, 'SHOP', const ProductsScreen()),
-                ),
-                _HeaderLink(
-                  label: 'TRACKING',
-                  active: currentRoute == 'TRACKING',
-                  onTap: () =>
-                      _go(context, 'TRACKING', const TrackingOrderScreen()),
-                ),
-                const SizedBox(width: 10),
-              ],
-              _HeaderIconBtn(
-                icon: Icons.favorite_border_rounded,
-                badge: store.wishlistCount,
-                onTap: () => _go(context, 'WISHLIST', const WishlistScreen()),
-              ),
-              const SizedBox(width: 6),
-              _HeaderIconBtn(
-                icon: Icons.shopping_bag_rounded,
-                badge: store.cartCount,
-                onTap: () => _go(context, 'CART', const CartScreen()),
-              ),
-              const SizedBox(width: 6),
-              _HeaderIconBtn(
-                icon: Icons.person_rounded,
-                badge: 0,
-                onTap: () => _go(context, 'PROFILE', const ProfileScreen()),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+    final imagePath = _extractImage();
+    final price = _extractPrice();
+    final name = '${product.name}';
+    final category = '${product.category}';
 
-class _HeaderLink extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _HeaderLink({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+    final wishlisted =
+        isWishlisted ?? store.isWishlisted(product.id);
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: active ? AppColors.white : AppColors.deepPlum,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(
-              color: active
-                  ? AppColors.royalPurple.withValues(alpha: 0.6)
-                  : Colors.transparent,
-              width: 1.2,
-            ),
-          ),
-          backgroundColor:
-          active ? AppColors.royalPurple : Colors.transparent,
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.nunito(
-            fontWeight: active ? FontWeight.w900 : FontWeight.w800,
-            fontSize: 12.5,
-            letterSpacing: 0.4,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeaderIconBtn extends StatelessWidget {
-  final IconData icon;
-  final int badge;
-  final VoidCallback onTap;
-  const _HeaderIconBtn({
-    required this.icon,
-    required this.badge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.borderPink),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.royalPurple.withValues(alpha: 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: Icon(icon, color: AppColors.royalPurple, size: 21),
-            ),
-            if (badge > 0)
-              Positioned(
-                right: -2,
-                top: -2,
-                child: Container(
-                  padding:
-                  const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  constraints: const BoxConstraints(minWidth: 18),
-                  decoration: BoxDecoration(
-                    color: AppColors.darkPink,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.cloudWhite, width: 1.5),
-                  ),
-                  child: Text(
-                    badge > 99 ? '99+' : '$badge',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.nunito(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: AppColors.white,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Drawer ─────────────────────────────────────────────────────────────
-Widget buildBoutiqueDrawer(BuildContext context) {
-  return Drawer(
-    backgroundColor: AppColors.cloudWhite,
-    child: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            'BABYSHOPHUB',
-            style: GoogleFonts.fredoka(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: AppColors.deepPlum,
-            ),
-          ),
-          const Divider(height: 24),
-          ListTile(
-            leading:
-            const Icon(Icons.home_outlined, color: AppColors.royalPurple),
-            title: const Text('Home'),
-            onTap: () => Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (_) => const HomeScreen()),
-                  (_) => false,
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.storefront_outlined,
-                color: AppColors.royalPurple),
-            title: const Text('Shop'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProductsScreen()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.local_shipping_outlined,
-                color: AppColors.royalPurple),
-            title: const Text('Tracking Order'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const TrackingOrderScreen()),
-              );
-            },
-          ),
-          const Divider(height: 24),
-          ListTile(
-            leading: const Icon(Icons.favorite_border_rounded,
-                color: AppColors.darkPink),
-            title: const Text('Wishlist'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const WishlistScreen()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.shopping_bag_outlined,
-                color: AppColors.darkPink),
-            title: const Text('Cart'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CartScreen()),
-              );
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.person_outline_rounded,
-                color: AppColors.darkPink),
-            title: const Text('Profile'),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-            },
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ─── Bottom navigation — 4 tabs: Home / Shop / Track / Profile ─────────
-Widget buildBoutiqueBottomNav(BuildContext context, int activeIndex) {
-  const destinationCount = 4;
-  final safeIndex = activeIndex.clamp(0, destinationCount - 1);
-
-  return NavigationBar(
-    selectedIndex: safeIndex,
-    backgroundColor: AppColors.white,
-    indicatorColor: AppColors.royalPurple.withValues(alpha: 0.15),
-    onDestinationSelected: (idx) {
-      if (idx == safeIndex) return;
-      if (idx == 0) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const HomeScreen()),
-              (_) => false,
-        );
-      } else if (idx == 1) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ProductsScreen()),
-        );
-      } else if (idx == 2) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const TrackingOrderScreen()),
-        );
-      } else if (idx == 3) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ProfileScreen()),
-        );
+    void handleTap() {
+      if (onTap != null) {
+        onTap!();
+        return;
       }
-    },
-    destinations: const [
-      NavigationDestination(
-        icon: Icon(Icons.home_outlined, color: AppColors.textSecondary),
-        selectedIcon: Icon(Icons.home_rounded, color: AppColors.deepPlum),
-        label: 'Home',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.grid_view_outlined, color: AppColors.textSecondary),
-        selectedIcon: Icon(Icons.grid_view_rounded, color: AppColors.deepPlum),
-        label: 'Shop',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.local_shipping_outlined,
-            color: AppColors.textSecondary),
-        selectedIcon:
-        Icon(Icons.local_shipping_rounded, color: AppColors.deepPlum),
-        label: 'Track',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.person_outline_rounded,
-            color: AppColors.textSecondary),
-        selectedIcon: Icon(Icons.person_rounded, color: AppColors.deepPlum),
-        label: 'Profile',
-      ),
-    ],
-  );
-}
 
-// ─── Product card ──────────────────────────────────────────────────────
-class BoutiqueProductCard extends StatefulWidget {
-  final BoutiqueProduct product;
-  const BoutiqueProductCard({super.key, required this.product});
-  @override
-  State<BoutiqueProductCard> createState() => _BoutiqueProductCardState();
-}
+      navigateBoutiqueRoute(context, '/products');
+    }
 
-class _BoutiqueProductCardState extends State<BoutiqueProductCard> {
-  bool _hovered = false;
+    void handleToggleWishlist() {
+      if (onToggleWishlist != null) {
+        onToggleWishlist!();
+        return;
+      }
 
-  @override
-  Widget build(BuildContext context) {
-    final store = ShopScope.watch(context);
-    final wishlisted = store.isWishlisted(widget.product.id);
+      store.toggleWishlist(product.id);
+    }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        transform: Matrix4.identity()
-          ..translateByDouble(0.0, _hovered ? -8.0 : 0.0, 0.0, 1.0),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.royalPurple
-                  .withValues(alpha: _hovered ? 0.25 : 0.10),
-              blurRadius: _hovered ? 30 : 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: _hovered ? 0.85 : 0.65),
-                AppColors.softLavender
-                    .withValues(alpha: _hovered ? 0.7 : 0.5),
-                AppColors.babyPink.withValues(alpha: _hovered ? 0.6 : 0.4),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.9),
-              width: 1.2,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProductDetailScreen(product: widget.product),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: BoutiquePhoto(url: widget.product.imageUrl),
-                      ),
-                      Positioned(
-                        top: 8,
-                        left: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color:
-                            AppColors.royalPurple.withValues(alpha: 0.9),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '-${widget.product.discountPercent}%',
-                            style: GoogleFonts.nunito(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Material(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () =>
-                                store.toggleWishlist(widget.product.id),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                wishlisted
-                                    ? Icons.favorite_rounded
-                                    : Icons.favorite_border_rounded,
-                                size: 15,
-                                color: wishlisted
-                                    ? AppColors.darkPink
-                                    : AppColors.deepPlum,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  widget.product.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.nunito(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.deepPlum,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            formatPkr(widget.product.currentPricePkr),
-                            style: GoogleFonts.nunito(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.royalPurple,
-                            ),
-                          ),
-                          Text(
-                            formatPkr(widget.product.originalPricePkr),
-                            style: GoogleFonts.nunito(
-                              fontSize: 11,
-                              color: AppColors.textMuted,
-                              decoration: TextDecoration.lineThrough,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Material(
-                      color: AppColors.royalPurple,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () {
-                          store.addToCart(widget.product);
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                    'Added ${widget.product.name} to bag'),
-                                backgroundColor: AppColors.deepPlum,
-                                duration: const Duration(seconds: 1),
-                              ),
-                            );
-                        },
-                        child: const Padding(
-                          padding: EdgeInsets.all(7),
-                          child: Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 15,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+    void handleAddToCart() {
+      if (onAddToCart != null) {
+        onAddToCart!();
+        return;
+      }
 
-// ─── Category card ─────────────────────────────────────────────────────
-class BoutiqueCategoryCard extends StatefulWidget {
-  final BoutiqueCategory category;
-  final VoidCallback onShopTap;
-  const BoutiqueCategoryCard({
-    super.key,
-    required this.category,
-    required this.onShopTap,
-  });
-  @override
-  State<BoutiqueCategoryCard> createState() => _BoutiqueCategoryCardState();
-}
+      String defaultSize = '0-3M';
 
-class _BoutiqueCategoryCardState extends State<BoutiqueCategoryCard> {
-  bool _hovered = false;
+      try {
+        final sizes = product.sizes;
 
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        transform: Matrix4.identity()
-          ..translateByDouble(0.0, _hovered ? -6.0 : 0.0, 0.0, 1.0),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.royalPurple
-                  .withValues(alpha: _hovered ? 0.2 : 0.08),
-              blurRadius: _hovered ? 24 : 10,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+        if (sizes is List && sizes.isNotEmpty) {
+          defaultSize = '${sizes.first}';
+        }
+      } catch (_) {}
+
+      store.addToCart(product, size: defaultSize);
+    }
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: handleTap,
         child: Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: _hovered ? 0.85 : 0.65),
-                AppColors.softLavender
-                    .withValues(alpha: _hovered ? 0.7 : 0.5),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.9),
-              width: 1.2,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: widget.onShopTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.category.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.fredoka(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.deepPlum,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Shop Now',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.royalPurple,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.play_circle_outline_rounded,
-                            size: 14,
-                            color: AppColors.royalPurple,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    child: BoutiquePhoto(
-                      url: widget.category.imageUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Footer (bright, not purple) ───────────────────────────────────────
-class BoutiqueFooter extends StatelessWidget {
-  final ValueChanged<String>? onCategoryTap;
-  final VoidCallback? onTrackOrderTap;
-  const BoutiqueFooter({super.key, this.onCategoryTap, this.onTrackOrderTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 820;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: isWide ? 32 : 16, vertical: 28),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.borderPink),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1240),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 3, child: _brandColumn()),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 2, child: _categoriesColumn(context)),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 2, child: _customerCareColumn(context)),
-                    const SizedBox(width: 24),
-                    Expanded(flex: 3, child: _newsletterColumn(context)),
-                  ],
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _brandColumn(),
-                    const SizedBox(height: 22),
-                    _categoriesColumn(context),
-                    const SizedBox(height: 22),
-                    _customerCareColumn(context),
-                    const SizedBox(height: 22),
-                    _newsletterColumn(context),
-                  ],
-                ),
-              const SizedBox(height: 22),
-              Divider(color: AppColors.borderPink.withValues(alpha: 0.6)),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 16,
-                runSpacing: 8,
-                children: [
-                  Text(
-                    '© 2026 BabyShopHub Boutique. All rights reserved.',
-                    style: GoogleFonts.nunito(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _trustChip('Cash on Delivery'),
-                      const SizedBox(width: 8),
-                      _trustChip('100% Organic Cotton'),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _brandColumn() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        RichText(
-          text: TextSpan(
-            style: GoogleFonts.fredoka(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-            ),
-            children: const [
-              TextSpan(
-                text: 'BabyShop',
-                style: TextStyle(color: AppColors.deepPlum),
-              ),
-              TextSpan(
-                text: 'Hub',
-                style: TextStyle(color: AppColors.royalPurple),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Curated luxury outfits, gentle newborn layettes, and dreamy '
-              'nursery keepsakes crafted with love for your little ones.',
-          style: GoogleFonts.nunito(
-            fontSize: 13.5,
-            height: 1.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _categoriesColumn(BuildContext context) {
-    final cats = const ['Baby Boy', 'Baby Girl', 'Newborn', 'Accessories'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Shop Collections',
-          style: GoogleFonts.fredoka(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.deepPlum,
-          ),
-        ),
-        const SizedBox(height: 10),
-        ...cats.map(
-              (c) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: InkWell(
-              onTap: () {
-                if (onCategoryTap != null) {
-                  onCategoryTap!(c);
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ProductsScreen()),
-                  );
-                }
-              },
-              child: Text(
-                c,
-                style: GoogleFonts.nunito(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.royalPurple,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _customerCareColumn(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Customer Care',
-          style: GoogleFonts.fredoka(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.deepPlum,
-          ),
-        ),
-        const SizedBox(height: 10),
-        InkWell(
-          onTap: () {
-            if (onTrackOrderTap != null) {
-              onTrackOrderTap!();
-            } else {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (_) => const TrackingOrderScreen()),
-              );
-            }
-          },
-          child: Text(
-            'Track Your Order',
-            style: GoogleFonts.nunito(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.royalPurple,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '7-Day Easy Exchange',
-          style: GoogleFonts.nunito(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Size Guide (0M – 3Y)',
-          style: GoogleFonts.nunito(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _newsletterColumn(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Join the Boutique Club',
-          style: GoogleFonts.fredoka(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: AppColors.deepPlum,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Get 15% off your first order plus early access to seasonal baby drops.',
-          style: GoogleFonts.nunito(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                style: GoogleFonts.nunito(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.deepPlum,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Enter your email',
-                  hintStyle: GoogleFonts.nunito(
-                    fontSize: 13,
-                    color: AppColors.textMuted,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  filled: true,
-                  fillColor: AppColors.softPinkBg,
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.borderPink),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.borderPink),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppColors.royalPurple,
-                      width: 1.6,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    margin: const EdgeInsets.all(16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    backgroundColor: AppColors.deepPlum,
-                    content: Text(
-                      'Welcome to BabyShopHub! Code BABY15 unlocked.',
-                      style: GoogleFonts.nunito(
-                        color: AppColors.white,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.royalPurple,
-                foregroundColor: AppColors.white,
-                padding:
-                const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-              ),
-              child: const Text('Join'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _trustChip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.softPinkBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderPink),
-      ),
-      child: Text(
-        label,
-        style: GoogleFonts.nunito(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: AppColors.deepPlum,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Section heading (eyebrow + title + subtitle) ─────────────────────
-class SectionHeading extends StatelessWidget {
-  final String eyebrow;
-  final String title;
-  final String? subtitle;
-  const SectionHeading({
-    super.key,
-    required this.eyebrow,
-    required this.title,
-    this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-          decoration: BoxDecoration(
-            color: AppColors.royalPurple.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: AppColors.royalPurple.withValues(alpha: 0.3),
+              color: const Color(0xFFEDD6EC),
             ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.auto_awesome,
-                  size: 14, color: AppColors.royalPurple),
-              const SizedBox(width: 6),
-              Text(
-                eyebrow.toUpperCase(),
-                style: GoogleFonts.nunito(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: AppColors.royalPurple,
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: BoutiquePhoto(
+                        url: imagePath,
+                        fit: BoxFit.cover,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
+                      ),
+                    ),
+
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Material(
+                        color: Colors.white.withValues(alpha: 0.94),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: handleToggleWishlist,
+                          child: Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              wishlisted
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              size: 18,
+                              color: const Color(0xFFFF3B7F),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.nunito(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF8C5AA8),
+                      ),
+                    ),
+
+                    const SizedBox(height: 2),
+
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.fredoka(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF3E1E68),
+                      ),
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            formatPkr(price),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.nunito(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w900,
+                              color: const Color(0xFF3E1E68),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 6),
+
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: handleAddToCart,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFF3B7F),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              'Add',
+                              style: GoogleFonts.nunito(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.fredoka(
-            fontSize: 28,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 28,
-              height: 3,
-              decoration: BoxDecoration(
-                color: AppColors.royalPurple,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(width: 6),
-            const Icon(Icons.favorite, size: 14, color: AppColors.darkPink),
-            const SizedBox(width: 6),
-            Container(
-              width: 28,
-              height: 3,
-              decoration: BoxDecoration(
-                color: AppColors.royalPurple,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ],
-        ),
-        if (subtitle != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            subtitle!,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.nunito(
-              fontSize: 14,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }

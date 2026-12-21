@@ -1,4 +1,4 @@
-// lib/screens/cart/cart_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
@@ -34,65 +34,47 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ShopScope.watch(context);
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
-    final isDesktop = MediaQuery.sizeOf(context).width >= 960;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 900;
 
-    return Scaffold(
-      drawer: !isDesktop ? buildBoutiqueDrawer(context) : null,
-      bottomNavigationBar: buildBoutiqueBottomNav(context, 3),
-      backgroundColor: AppColors.softWhite,
-      body: SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AppColors.softWhite,
-                Color(0xFFFDF0F8),
-                Color(0xFFF6EEFF),
-              ],
-            ),
+    return BoutiquePageShell(
+      currentRoute: 'CART',
+      bottomNavIndex: 3,
+      headerHeight: width >= 960 ? 92 : 82,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 36),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isWide ? 44 : 16,
+            vertical: 24,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 36),
-            child: Column(
-              children: [
-                const BoutiqueHeaderBar(currentRoute: 'CART'),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWide ? 44 : 16,
-                    vertical: 24,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: store.cartItems.isEmpty
+                  ? const _EmptyBagCard()
+                  : isWide
+                  ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: _buildCartList(store),
                   ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1180),
-                      child: store.cartItems.isEmpty
-                          ? _EmptyBagCard()
-                          : isWide
-                          ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(flex: 7, child: _buildCartList(store)),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 4,
-                            child: _buildSummaryCard(context, store),
-                          ),
-                        ],
-                      )
-                          : Column(
-                        children: [
-                          _buildCartList(store),
-                          const SizedBox(height: 20),
-                          _buildSummaryCard(context, store),
-                        ],
-                      ),
-                    ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 4,
+                    child: _buildSummaryCard(context, store),
                   ),
-                ),
-                const BoutiqueFooter(),
-              ],
+                ],
+              )
+                  : Column(
+                children: [
+                  _buildCartList(store),
+                  const SizedBox(height: 20),
+                  _buildSummaryCard(context, store),
+                ],
+              ),
             ),
           ),
         ),
@@ -137,10 +119,11 @@ class _CartScreenState extends State<CartScreen> {
           separatorBuilder: (_, index) => const SizedBox(height: 12),
           itemBuilder: (_, idx) {
             final item = store.cartItems[idx];
+
             return Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.white.withValues(alpha: 0.94),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: AppColors.borderPink),
                 boxShadow: [
@@ -244,10 +227,13 @@ class _CartScreenState extends State<CartScreen> {
           colors: [AppColors.babyPink, AppColors.lavender],
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.white, width: 2),
+        border: Border.all(
+          color: AppColors.white.withValues(alpha: 0.9),
+          width: 2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.deepPurple.withValues(alpha: 0.16),
+            color: AppColors.deepPurple.withValues(alpha: 0.14),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -290,7 +276,10 @@ class _CartScreenState extends State<CartScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Promo code (BABY10)',
                     isDense: true,
-                    prefixIcon: Icon(Icons.local_offer_outlined, size: 18),
+                    prefixIcon: Icon(
+                      Icons.local_offer_outlined,
+                      size: 18,
+                    ),
                   ),
                 ),
               ),
@@ -298,25 +287,28 @@ class _CartScreenState extends State<CartScreen> {
               ElevatedButton(
                 onPressed: () {
                   final ok = store.applyPromoCode(_promoController.text);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      margin: const EdgeInsets.all(16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      backgroundColor: AppColors.deepPurple,
-                      content: Text(
-                        ok
-                            ? '10% promo discount applied!'
-                            : 'Try code BABY10',
-                        style: GoogleFonts.nunito(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w700,
+
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        margin: const EdgeInsets.all(16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        backgroundColor: AppColors.deepPurple,
+                        content: Text(
+                          ok
+                              ? '10% promo discount applied!'
+                              : 'Try code BABY10',
+                          style: GoogleFonts.nunito(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                  );
+                    );
                 },
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
@@ -334,7 +326,10 @@ class _CartScreenState extends State<CartScreen> {
             decoration: const InputDecoration(
               labelText: 'Parent Name',
               isDense: true,
-              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+              prefixIcon: Icon(
+                Icons.person_outline_rounded,
+                size: 18,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -343,7 +338,10 @@ class _CartScreenState extends State<CartScreen> {
             decoration: const InputDecoration(
               labelText: 'City (Pakistan)',
               isDense: true,
-              prefixIcon: Icon(Icons.location_on_outlined, size: 18),
+              prefixIcon: Icon(
+                Icons.location_on_outlined,
+                size: 18,
+              ),
             ),
           ),
           const Divider(height: 24, color: AppColors.white),
@@ -352,7 +350,9 @@ class _CartScreenState extends State<CartScreen> {
             _row('Discount', '- ${_pkr(store.discountAmountPkr)}'),
           _row(
             'Delivery',
-            store.shippingFeePkr == 0 ? 'FREE' : _pkr(store.shippingFeePkr),
+            store.shippingFeePkr == 0
+                ? 'FREE'
+                : _pkr(store.shippingFeePkr),
           ),
           const SizedBox(height: 8),
           _row('Total', _pkr(store.cartGrandTotalPkr), bold: true),
@@ -365,6 +365,7 @@ class _CartScreenState extends State<CartScreen> {
                   city: _cityController.text,
                   customerName: _nameController.text,
                 );
+
                 if (placed != null) {
                   Navigator.push(
                     context,
@@ -376,9 +377,13 @@ class _CartScreenState extends State<CartScreen> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.deepPurple,
+                foregroundColor: AppColors.white,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+              icon: const Icon(
+                Icons.check_circle_outline_rounded,
+                size: 18,
+              ),
               label: const Text('Place Boutique Order'),
             ),
           ),
@@ -404,7 +409,7 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             val,
             style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w900,
+              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
               fontSize: bold ? 16 : 14,
               color: AppColors.royalPurple,
             ),
@@ -479,13 +484,15 @@ class _QuantityStepper extends StatelessWidget {
 }
 
 class _EmptyBagCard extends StatelessWidget {
+  const _EmptyBagCard();
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(36),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: AppColors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.borderPink),
         boxShadow: [
@@ -536,7 +543,9 @@ class _EmptyBagCard extends StatelessWidget {
           ElevatedButton.icon(
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const ProductsScreen()),
+              MaterialPageRoute(
+                builder: (_) => const ProductsScreen(),
+              ),
             ),
             icon: const Icon(Icons.auto_awesome_rounded, size: 18),
             label: const Text('Explore Boutique Items'),

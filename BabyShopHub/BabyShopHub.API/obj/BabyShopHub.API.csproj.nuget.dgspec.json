@@ -1,23 +1,23 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\HP\\OneDrive\\Desktop\\BabyShopHub\\Backend\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj": {}
+    "C:\\Users\\Aptech\\Source\\Repos\\BabyShopHub\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj": {}
   },
   "projects": {
-    "C:\\Users\\HP\\OneDrive\\Desktop\\BabyShopHub\\Backend\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj": {
+    "C:\\Users\\Aptech\\Source\\Repos\\BabyShopHub\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\HP\\OneDrive\\Desktop\\BabyShopHub\\Backend\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj",
+        "projectUniqueName": "C:\\Users\\Aptech\\Source\\Repos\\BabyShopHub\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj",
         "projectName": "BabyShopHub.API",
-        "projectPath": "C:\\Users\\HP\\OneDrive\\Desktop\\BabyShopHub\\Backend\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj",
-        "packagesPath": "C:\\Users\\HP\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\HP\\OneDrive\\Desktop\\BabyShopHub\\Backend\\BabyShopHub\\BabyShopHub.API\\obj\\",
+        "projectPath": "C:\\Users\\Aptech\\Source\\Repos\\BabyShopHub\\BabyShopHub\\BabyShopHub.API\\BabyShopHub.API.csproj",
+        "packagesPath": "C:\\Users\\Aptech\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Aptech\\Source\\Repos\\BabyShopHub\\BabyShopHub\\BabyShopHub.API\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
         ],
         "configFilePaths": [
-          "C:\\Users\\HP\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\Aptech\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
@@ -26,6 +26,7 @@
         ],
         "sources": {
           "C:\\Program Files (x86)\\Microsoft SDKs\\NuGetPackages\\": {},
+          "C:\\Program Files\\dotnet\\library-packs": {},
           "https://api.nuget.org/v3/index.json": {}
         },
         "frameworks": {
@@ -86,7 +87,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.314/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.321/PortableRuntimeIdentifierGraph.json"
         }
       }
     }

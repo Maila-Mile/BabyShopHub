@@ -1,4 +1,3 @@
-
 using BabyShopHub.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -9,6 +8,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+// CORS for Flutter / client apps
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowAll", policy =>
+    {
+        policy.AllowAnyOrigin()
+              .AllowAnyHeader()
+              .AllowAnyMethod();
+    });
+});
 
 // Swagger
 builder.Services.AddEndpointsApiExplorer();
@@ -41,18 +51,16 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
-
-// MongoDB
+// MongoDB & Services
 builder.Services.AddSingleton<MongoDBService>();
-
 builder.Services.AddSingleton<DatabaseInitializer>();
+builder.Services.AddSingleton<OrderService>();
 
 // JWT Service
 builder.Services.AddSingleton<JwtService>();
 
 // JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"];
-
 
 if (string.IsNullOrWhiteSpace(jwtKey))
 {
@@ -104,6 +112,8 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseCors("AllowAll");
 
 // IMPORTANT: Authentication before Authorization
 app.UseAuthentication();

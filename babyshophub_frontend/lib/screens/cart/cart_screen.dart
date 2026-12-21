@@ -2,8 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../models/order_model.dart';
 import '../../services/boutique_store.dart';
 import '../../widgets/boutique_chrome.dart';
+import '../checkout/checkout_screen.dart';
+import '../orders/order_history_screen.dart';
 import '../products/products_screen.dart';
 import '../tracking/tracking_order_screen.dart';
 
@@ -30,6 +33,26 @@ class _CartScreenState extends State<CartScreen> {
 
   String _pkr(int v) =>
       'PKR ${v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}';
+
+  double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  List<OrderItem> _mapCartToOrderItems(BoutiqueStore store) {
+    return store.cartItems.map((item) {
+      final unitPrice = item.quantity > 0
+          ? item.totalPkr / item.quantity
+          : item.totalPkr;
+      return OrderItem(
+        productId: item.product.id.toString(),
+        productName: '${item.product.name} (${item.size})',
+        unitPrice: _toDouble(unitPrice),
+        quantity: item.quantity,
+        imageUrl: item.product.imageUrl,
+      );
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +96,10 @@ class _CartScreenState extends State<CartScreen> {
                           ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 7, child: _buildCartList(store)),
+                          Expanded(
+                            flex: 7,
+                            child: _buildCartList(store),
+                          ),
                           const SizedBox(width: 24),
                           Expanded(
                             flex: 4,
@@ -119,13 +145,25 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'Shopping Bag (${store.cartCount})',
-              style: GoogleFonts.fredoka(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppColors.deepPurple,
+            Expanded(
+              child: Text(
+                'Shopping Bag (${store.cartCount})',
+                style: GoogleFonts.fredoka(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.deepPurple,
+                ),
               ),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+                );
+              },
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text('Orders'),
             ),
           ],
         ),
@@ -307,9 +345,7 @@ class _CartScreenState extends State<CartScreen> {
                       ),
                       backgroundColor: AppColors.deepPurple,
                       content: Text(
-                        ok
-                            ? '10% promo discount applied!'
-                            : 'Try code BABY10',
+                        ok ? '10% promo discount applied!' : 'Try code BABY10',
                         style: GoogleFonts.nunito(
                           color: AppColors.white,
                           fontWeight: FontWeight.w700,
@@ -361,6 +397,29 @@ class _CartScreenState extends State<CartScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CheckoutScreen(
+                      items: _mapCartToOrderItems(store),
+                      totalAmount: _toDouble(store.cartGrandTotalPkr),
+                    ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepPurple,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 18),
+              label: const Text('Proceed to Checkout'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
                 final placed = store.placeOrder(
                   city: _cityController.text,
                   customerName: _nameController.text,
@@ -374,12 +433,13 @@ class _CartScreenState extends State<CartScreen> {
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.deepPurple,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.deepPurple,
+                side: const BorderSide(color: AppColors.deepPurple),
+                padding: const EdgeInsets.symmetric(vertical: 12),
               ),
               icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('Place Boutique Order'),
+              label: const Text('Quick Local Order'),
             ),
           ),
         ],

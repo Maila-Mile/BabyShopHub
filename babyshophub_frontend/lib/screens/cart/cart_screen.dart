@@ -1,9 +1,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../core/constants/app_colors.dart';
+import '../../models/order_model.dart';
 import '../../services/boutique_store.dart';
 import '../../widgets/boutique_chrome.dart';
+import '../checkout/checkout_screen.dart';
+import '../orders/order_history_screen.dart';
 import '../products/products_screen.dart';
 import '../tracking/tracking_order_screen.dart';
 
@@ -15,10 +19,14 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final TextEditingController _promoController = TextEditingController();
-  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _promoController =
+      TextEditingController();
+
+  final TextEditingController _nameController =
+      TextEditingController();
+
   final TextEditingController _cityController =
-  TextEditingController(text: 'Karachi');
+      TextEditingController(text: 'Karachi');
 
   @override
   void dispose() {
@@ -30,6 +38,27 @@ class _CartScreenState extends State<CartScreen> {
 
   String _pkr(int v) =>
       'PKR ${v.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+(?!\d))'), (m) => '${m[1]},')}';
+
+  double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0.0;
+  }
+
+  List<OrderItem> _mapCartToOrderItems(BoutiqueStore store) {
+    return store.cartItems.map((item) {
+      final unitPrice = item.quantity > 0
+          ? item.totalPkr / item.quantity
+          : item.totalPkr;
+
+      return OrderItem(
+        productId: item.product.id.toString(),
+        productName: '${item.product.name} (${item.size})',
+        unitPrice: _toDouble(unitPrice),
+        quantity: item.quantity,
+        imageUrl: item.product.imageUrl,
+      );
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,27 +83,27 @@ class _CartScreenState extends State<CartScreen> {
               child: store.cartItems.isEmpty
                   ? const _EmptyBagCard()
                   : isWide
-                  ? Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 7,
-                    child: _buildCartList(store),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    flex: 4,
-                    child: _buildSummaryCard(context, store),
-                  ),
-                ],
-              )
-                  : Column(
-                children: [
-                  _buildCartList(store),
-                  const SizedBox(height: 20),
-                  _buildSummaryCard(context, store),
-                ],
-              ),
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 7,
+                              child: _buildCartList(store),
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 4,
+                              child: _buildSummaryCard(context, store),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          children: [
+                            _buildCartList(store),
+                            const SizedBox(height: 20),
+                            _buildSummaryCard(context, store),
+                          ],
+                        ),
             ),
           ),
         ),
@@ -101,13 +130,27 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(
-              'Shopping Bag (${store.cartCount})',
-              style: GoogleFonts.fredoka(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: AppColors.deepPurple,
+            Expanded(
+              child: Text(
+                'Shopping Bag (${store.cartCount})',
+                style: GoogleFonts.fredoka(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.deepPurple,
+                ),
               ),
+            ),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const OrderHistoryScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.history_rounded, size: 18),
+              label: const Text('Orders'),
             ),
           ],
         ),
@@ -116,7 +159,8 @@ class _CartScreenState extends State<CartScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: store.cartItems.length,
-          separatorBuilder: (_, index) => const SizedBox(height: 12),
+          separatorBuilder: (_, index) =>
+              const SizedBox(height: 12),
           itemBuilder: (_, idx) {
             final item = store.cartItems[idx];
 
@@ -217,14 +261,20 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, BoutiqueStore store) {
+  Widget _buildSummaryCard(
+    BuildContext context,
+    BoutiqueStore store,
+  ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.babyPink, AppColors.lavender],
+          colors: [
+            AppColors.babyPink,
+            AppColors.lavender,
+          ],
         ),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
@@ -286,7 +336,9 @@ class _CartScreenState extends State<CartScreen> {
               const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () {
-                  final ok = store.applyPromoCode(_promoController.text);
+                  final ok = store.applyPromoCode(
+                    _promoController.text,
+                  );
 
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar()
@@ -344,10 +396,16 @@ class _CartScreenState extends State<CartScreen> {
               ),
             ),
           ),
-          const Divider(height: 24, color: AppColors.white),
+          const Divider(
+            height: 24,
+            color: AppColors.white,
+          ),
           _row('Subtotal', _pkr(store.cartSubtotalPkr)),
           if (store.discountAmountPkr > 0)
-            _row('Discount', '- ${_pkr(store.discountAmountPkr)}'),
+            _row(
+              'Discount',
+              '- ${_pkr(store.discountAmountPkr)}',
+            ),
           _row(
             'Delivery',
             store.shippingFeePkr == 0
@@ -355,11 +413,43 @@ class _CartScreenState extends State<CartScreen> {
                 : _pkr(store.shippingFeePkr),
           ),
           const SizedBox(height: 8),
-          _row('Total', _pkr(store.cartGrandTotalPkr), bold: true),
+          _row(
+            'Total',
+            _pkr(store.cartGrandTotalPkr),
+            bold: true,
+          ),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CheckoutScreen(
+                      items: _mapCartToOrderItems(store),
+                      totalAmount: _toDouble(
+                        store.cartGrandTotalPkr,
+                      ),
+                    ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepPurple,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(
+                Icons.shopping_cart_checkout_rounded,
+                size: 18,
+              ),
+              label: const Text('Proceed to Checkout'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
               onPressed: () {
                 final placed = store.placeOrder(
                   city: _cityController.text,
@@ -375,9 +465,11 @@ class _CartScreenState extends State<CartScreen> {
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.deepPurple,
-                foregroundColor: AppColors.white,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.deepPurple,
+                side: const BorderSide(
+                  color: AppColors.deepPurple,
+                ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               icon: const Icon(
@@ -392,7 +484,11 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _row(String label, String val, {bool bold = false}) {
+  Widget _row(
+    String label,
+    String val, {
+    bool bold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -401,7 +497,9 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             label,
             style: GoogleFonts.nunito(
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: bold
+                  ? FontWeight.w900
+                  : FontWeight.w700,
               fontSize: bold ? 16 : 14,
               color: AppColors.deepPurple,
             ),
@@ -409,7 +507,9 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             val,
             style: GoogleFonts.nunito(
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: bold
+                  ? FontWeight.w900
+                  : FontWeight.w700,
               fontSize: bold ? 16 : 14,
               color: AppColors.royalPurple,
             ),
@@ -434,7 +534,10 @@ class _QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 4,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
         color: AppColors.babyPink,
         borderRadius: BorderRadius.circular(20),
@@ -541,13 +644,18 @@ class _EmptyBagCard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const ProductsScreen(),
-              ),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ProductsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.auto_awesome_rounded,
+              size: 18,
             ),
-            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
             label: const Text('Explore Boutique Items'),
           ),
         ],

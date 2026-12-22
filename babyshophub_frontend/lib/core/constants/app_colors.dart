@@ -31,8 +31,8 @@ class AppColors {
   static const Color cream       = Color(0xFFFFF7FB);
   static const Color cloudWhite  = Color(0xFFFCFAFF);
   static const Color white       = Color(0xFFFFFFFF);
-  static const Color blushSurface= Color(0xFFFFE0EC);
-  static const Color softPinkBg  = Color(0xFFFFEEF5);
+  static const Color blushSurface= Color(0xFFF4B8CF);
+  static const Color softPinkBg  = Color(0xFFF6C5DA);
 
   // Borders
   static const Color borderPink  = Color(0xFFFF8FC0);
@@ -48,7 +48,7 @@ class AppColors {
   static const Color starGold      = Color(0xFFFFB800);
 
   // Aliases
-  static const Color lightBlue      = Color(0xFF9ED8FF);
+  static const Color lightBlue      = Color(0xFF8FCFFA);
   static const Color warmCream      = Color(0xFFFFC2DD);
   static const Color subtleLavender = Color(0xFF7CF0D0);
 }

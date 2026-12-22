@@ -1,6 +1,7 @@
-// lib/screens/cart/cart_screen.dart
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../models/order_model.dart';
 import '../../services/boutique_store.dart';
@@ -18,10 +19,14 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  final TextEditingController _promoController = TextEditingController();
-  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _promoController =
+      TextEditingController();
+
+  final TextEditingController _nameController =
+      TextEditingController();
+
   final TextEditingController _cityController =
-  TextEditingController(text: 'Karachi');
+      TextEditingController(text: 'Karachi');
 
   @override
   void dispose() {
@@ -44,6 +49,7 @@ class _CartScreenState extends State<CartScreen> {
       final unitPrice = item.quantity > 0
           ? item.totalPkr / item.quantity
           : item.totalPkr;
+
       return OrderItem(
         productId: item.product.id.toString(),
         productName: '${item.product.name} (${item.size})',
@@ -57,68 +63,47 @@ class _CartScreenState extends State<CartScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ShopScope.watch(context);
-    final isWide = MediaQuery.sizeOf(context).width >= 900;
-    final isDesktop = MediaQuery.sizeOf(context).width >= 960;
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 900;
 
-    return Scaffold(
-      drawer: !isDesktop ? buildBoutiqueDrawer(context) : null,
-      bottomNavigationBar: buildBoutiqueBottomNav(context, 3),
-      backgroundColor: AppColors.softWhite,
-      body: SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                AppColors.softWhite,
-                Color(0xFFFDF0F8),
-                Color(0xFFF6EEFF),
-              ],
-            ),
+    return BoutiquePageShell(
+      currentRoute: 'CART',
+      bottomNavIndex: 3,
+      headerHeight: width >= 960 ? 92 : 82,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 36),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: isWide ? 44 : 16,
+            vertical: 24,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: 36),
-            child: Column(
-              children: [
-                const BoutiqueHeaderBar(currentRoute: 'CART'),
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isWide ? 44 : 16,
-                    vertical: 24,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1180),
-                      child: store.cartItems.isEmpty
-                          ? _EmptyBagCard()
-                          : isWide
-                          ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 7,
-                            child: _buildCartList(store),
-                          ),
-                          const SizedBox(width: 24),
-                          Expanded(
-                            flex: 4,
-                            child: _buildSummaryCard(context, store),
-                          ),
-                        ],
-                      )
-                          : Column(
-                        children: [
-                          _buildCartList(store),
-                          const SizedBox(height: 20),
-                          _buildSummaryCard(context, store),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const BoutiqueFooter(),
-              ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: store.cartItems.isEmpty
+                  ? const _EmptyBagCard()
+                  : isWide
+                      ? Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 7,
+                              child: _buildCartList(store),
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 4,
+                              child: _buildSummaryCard(context, store),
+                            ),
+                          ],
+                        )
+                      : Column(
+                          children: [
+                            _buildCartList(store),
+                            const SizedBox(height: 20),
+                            _buildSummaryCard(context, store),
+                          ],
+                        ),
             ),
           ),
         ),
@@ -159,7 +144,9 @@ class _CartScreenState extends State<CartScreen> {
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const OrderHistoryScreen(),
+                  ),
                 );
               },
               icon: const Icon(Icons.history_rounded, size: 18),
@@ -172,13 +159,15 @@ class _CartScreenState extends State<CartScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: store.cartItems.length,
-          separatorBuilder: (_, index) => const SizedBox(height: 12),
+          separatorBuilder: (_, index) =>
+              const SizedBox(height: 12),
           itemBuilder: (_, idx) {
             final item = store.cartItems[idx];
+
             return Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppColors.white,
+                color: AppColors.white.withValues(alpha: 0.94),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(color: AppColors.borderPink),
                 boxShadow: [
@@ -272,20 +261,29 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _buildSummaryCard(BuildContext context, BoutiqueStore store) {
+  Widget _buildSummaryCard(
+    BuildContext context,
+    BoutiqueStore store,
+  ) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.babyPink, AppColors.lavender],
+          colors: [
+            AppColors.babyPink,
+            AppColors.lavender,
+          ],
         ),
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.white, width: 2),
+        border: Border.all(
+          color: AppColors.white.withValues(alpha: 0.9),
+          width: 2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.deepPurple.withValues(alpha: 0.16),
+            color: AppColors.deepPurple.withValues(alpha: 0.14),
             blurRadius: 22,
             offset: const Offset(0, 10),
           ),
@@ -328,31 +326,41 @@ class _CartScreenState extends State<CartScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Promo code (BABY10)',
                     isDense: true,
-                    prefixIcon: Icon(Icons.local_offer_outlined, size: 18),
+                    prefixIcon: Icon(
+                      Icons.local_offer_outlined,
+                      size: 18,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: () {
-                  final ok = store.applyPromoCode(_promoController.text);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      margin: const EdgeInsets.all(16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      backgroundColor: AppColors.deepPurple,
-                      content: Text(
-                        ok ? '10% promo discount applied!' : 'Try code BABY10',
-                        style: GoogleFonts.nunito(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w700,
+                  final ok = store.applyPromoCode(
+                    _promoController.text,
+                  );
+
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        margin: const EdgeInsets.all(16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        backgroundColor: AppColors.deepPurple,
+                        content: Text(
+                          ok
+                              ? '10% promo discount applied!'
+                              : 'Try code BABY10',
+                          style: GoogleFonts.nunito(
+                            color: AppColors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                  );
+                    );
                 },
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
@@ -370,7 +378,10 @@ class _CartScreenState extends State<CartScreen> {
             decoration: const InputDecoration(
               labelText: 'Parent Name',
               isDense: true,
-              prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+              prefixIcon: Icon(
+                Icons.person_outline_rounded,
+                size: 18,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -379,19 +390,34 @@ class _CartScreenState extends State<CartScreen> {
             decoration: const InputDecoration(
               labelText: 'City (Pakistan)',
               isDense: true,
-              prefixIcon: Icon(Icons.location_on_outlined, size: 18),
+              prefixIcon: Icon(
+                Icons.location_on_outlined,
+                size: 18,
+              ),
             ),
           ),
-          const Divider(height: 24, color: AppColors.white),
+          const Divider(
+            height: 24,
+            color: AppColors.white,
+          ),
           _row('Subtotal', _pkr(store.cartSubtotalPkr)),
           if (store.discountAmountPkr > 0)
-            _row('Discount', '- ${_pkr(store.discountAmountPkr)}'),
+            _row(
+              'Discount',
+              '- ${_pkr(store.discountAmountPkr)}',
+            ),
           _row(
             'Delivery',
-            store.shippingFeePkr == 0 ? 'FREE' : _pkr(store.shippingFeePkr),
+            store.shippingFeePkr == 0
+                ? 'FREE'
+                : _pkr(store.shippingFeePkr),
           ),
           const SizedBox(height: 8),
-          _row('Total', _pkr(store.cartGrandTotalPkr), bold: true),
+          _row(
+            'Total',
+            _pkr(store.cartGrandTotalPkr),
+            bold: true,
+          ),
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
@@ -402,7 +428,9 @@ class _CartScreenState extends State<CartScreen> {
                   MaterialPageRoute(
                     builder: (_) => CheckoutScreen(
                       items: _mapCartToOrderItems(store),
-                      totalAmount: _toDouble(store.cartGrandTotalPkr),
+                      totalAmount: _toDouble(
+                        store.cartGrandTotalPkr,
+                      ),
                     ),
                   ),
                 );
@@ -411,7 +439,10 @@ class _CartScreenState extends State<CartScreen> {
                 backgroundColor: AppColors.deepPurple,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              icon: const Icon(Icons.shopping_cart_checkout_rounded, size: 18),
+              icon: const Icon(
+                Icons.shopping_cart_checkout_rounded,
+                size: 18,
+              ),
               label: const Text('Proceed to Checkout'),
             ),
           ),
@@ -424,6 +455,7 @@ class _CartScreenState extends State<CartScreen> {
                   city: _cityController.text,
                   customerName: _nameController.text,
                 );
+
                 if (placed != null) {
                   Navigator.push(
                     context,
@@ -435,11 +467,16 @@ class _CartScreenState extends State<CartScreen> {
               },
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.deepPurple,
-                side: const BorderSide(color: AppColors.deepPurple),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                side: const BorderSide(
+                  color: AppColors.deepPurple,
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
-              label: const Text('Quick Local Order'),
+              icon: const Icon(
+                Icons.check_circle_outline_rounded,
+                size: 18,
+              ),
+              label: const Text('Place Boutique Order'),
             ),
           ),
         ],
@@ -447,7 +484,11 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  Widget _row(String label, String val, {bool bold = false}) {
+  Widget _row(
+    String label,
+    String val, {
+    bool bold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -456,7 +497,9 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             label,
             style: GoogleFonts.nunito(
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: bold
+                  ? FontWeight.w900
+                  : FontWeight.w700,
               fontSize: bold ? 16 : 14,
               color: AppColors.deepPurple,
             ),
@@ -464,7 +507,9 @@ class _CartScreenState extends State<CartScreen> {
           Text(
             val,
             style: GoogleFonts.nunito(
-              fontWeight: FontWeight.w900,
+              fontWeight: bold
+                  ? FontWeight.w900
+                  : FontWeight.w700,
               fontSize: bold ? 16 : 14,
               color: AppColors.royalPurple,
             ),
@@ -489,7 +534,10 @@ class _QuantityStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 4,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
         color: AppColors.babyPink,
         borderRadius: BorderRadius.circular(20),
@@ -539,13 +587,15 @@ class _QuantityStepper extends StatelessWidget {
 }
 
 class _EmptyBagCard extends StatelessWidget {
+  const _EmptyBagCard();
+
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(36),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: AppColors.white.withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(28),
         border: Border.all(color: AppColors.borderPink),
         boxShadow: [
@@ -594,11 +644,18 @@ class _EmptyBagCard extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           ElevatedButton.icon(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const ProductsScreen()),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ProductsScreen(),
+                ),
+              );
+            },
+            icon: const Icon(
+              Icons.auto_awesome_rounded,
+              size: 18,
             ),
-            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
             label: const Text('Explore Boutique Items'),
           ),
         ],

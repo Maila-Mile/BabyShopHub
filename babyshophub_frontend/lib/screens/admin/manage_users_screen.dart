@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import 'edit_user_screen.dart';
+import 'add_user_screen.dart';
 
 class ManageUsersScreen extends StatefulWidget {
   const ManageUsersScreen({super.key});
@@ -57,6 +58,27 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         iconTheme: const IconThemeData(
           color: Color(0xFF30243A),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Add User',
+            icon: const Icon(
+              Icons.person_add_alt_1,
+              color: Color(0xFFE85D9E),
+            ),
+            onPressed: () async {
+              final result = await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const AddUserScreen(),
+                ),
+              );
+
+              if (result == true) {
+                _refreshUsers();
+              }
+            },
+          ),
+        ],
       ),
       body: FutureBuilder<List<dynamic>>(
         future: _usersFuture,

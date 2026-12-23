@@ -1,4 +1,5 @@
-﻿using BabyShopHub.API.Models;
+﻿
+using BabyShopHub.API.Models;
 using MongoDB.Driver;
 
 namespace BabyShopHub.API.Services;
@@ -28,5 +29,40 @@ public class OrderService
 
         await _ordersCollection.InsertOneAsync(order);
         return order;
+    }
+
+    public async Task<bool> UpdateAsync(string id, Order updatedOrder)
+    {
+        var existingOrder = await GetByIdAsync(id);
+
+        if (existingOrder == null)
+            return false;
+
+        existingOrder.CustomerName = updatedOrder.CustomerName;
+        existingOrder.Phone = updatedOrder.Phone;
+        existingOrder.ShippingAddress = updatedOrder.ShippingAddress;
+        existingOrder.City = updatedOrder.City;
+        existingOrder.PaymentMethod = updatedOrder.PaymentMethod;
+        existingOrder.Items = updatedOrder.Items;
+        existingOrder.Status = updatedOrder.Status;
+        existingOrder.TotalAmount = updatedOrder.Items.Sum(
+            item => item.UnitPrice * item.Quantity
+        );
+
+        var result = await _ordersCollection.ReplaceOneAsync(
+            o => o.Id == id,
+            existingOrder
+        );
+
+        return result.ModifiedCount > 0;
+    }
+
+    public async Task<bool> DeleteAsync(string id)
+    {
+        var result = await _ordersCollection.DeleteOneAsync(
+            o => o.Id == id
+        );
+
+        return result.DeletedCount > 0;
     }
 }

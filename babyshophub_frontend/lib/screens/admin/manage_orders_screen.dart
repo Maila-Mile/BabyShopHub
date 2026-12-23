@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
+import 'edit_order_screen.dart';
 
 class ManageOrdersScreen extends StatefulWidget {
   const ManageOrdersScreen({super.key});
@@ -12,6 +13,8 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen> {
   List<dynamic> orders = [];
   bool isLoading = true;
   String? errorMessage;
+  final TextEditingController searchController = TextEditingController();
+  String searchQuery = '';
 
   static const Color pink = Color(0xFFE85D9E);
   static const Color lightPink = Color(0xFFFFE6F0);
@@ -21,6 +24,33 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen> {
   void initState() {
     super.initState();
     fetchOrders();
+  }
+
+  List<dynamic> get filteredOrders {
+    if (searchQuery.trim().isEmpty) {
+      return orders;
+    }
+
+    final query = searchQuery.toLowerCase().trim();
+
+    return orders.where((order) {
+      return order['customerName']
+          .toString()
+          .toLowerCase()
+          .contains(query) ||
+          order['phone']
+              .toString()
+              .toLowerCase()
+              .contains(query) ||
+          order['id']
+              .toString()
+              .toLowerCase()
+              .contains(query) ||
+          order['status']
+              .toString()
+              .toLowerCase()
+              .contains(query);
+    }).toList();
   }
 
   Future<void> fetchOrders() async {
@@ -45,6 +75,70 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen> {
         errorMessage = e.toString();
         isLoading = false;
       });
+    }
+  }
+
+  Future<void> editOrder(Map<String, dynamic> order) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditOrderScreen(order: order),
+      ),
+    );
+
+    if (result == true) {
+      fetchOrders();
+    }
+  }
+
+  Future<void> deleteOrder(String id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Order'),
+        content: const Text(
+          'Are you sure you want to delete this order?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await ApiService.deleteOrder(id: id);
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Order deleted successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      fetchOrders();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to delete order: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -196,8 +290,41 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen> {
                 ],
               ),
             ),
+
+            // Search Bar
             const SizedBox(height: 18),
-            ...orders.asMap().entries.map((entry) {
+            TextField(
+              controller: searchController,
+              onChanged: (value) {
+                setState(() {
+                  searchQuery = value;
+                });
+              },
+              decoration: InputDecoration(
+                hintText: 'Search orders by name, phone, ID or status...',
+                prefixIcon: const Icon(Icons.search, color: pink),
+                suffixIcon: searchQuery.isNotEmpty
+                    ? IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    searchController.clear();
+                    setState(() {
+                      searchQuery = '';
+                    });
+                  },
+                )
+                    : null,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+            ...filteredOrders.asMap().entries.map((entry) {
               final index = entry.key;
               final order =
               Map<String, dynamic>.from(entry.value as Map);
@@ -366,6 +493,37 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen> {
                               color: pink,
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => editOrder(order),
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('Edit'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: pink,
+                                side: const BorderSide(color: pink),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: () => deleteOrder(order['id'].toString()),
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text('Delete'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
                             ),
                           ),
                         ],

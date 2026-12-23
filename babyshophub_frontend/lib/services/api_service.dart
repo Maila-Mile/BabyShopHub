@@ -82,6 +82,31 @@ class ApiService {
     throw Exception('Failed to load users: ${response.body}');
   }
 
+  static Future<void> addUser({
+    required String fullName,
+    required String email,
+    required String password,
+    required String role,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/users'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'fullName': fullName,
+        'email': email,
+        'password': password,
+        'role': role,
+      }),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to add user: ${response.body}');
+    }
+  }
+
   static Future<List<dynamic>> getOrders() async {
     final response = await http.get(
       Uri.parse('$baseUrl/api/orders'),
@@ -95,6 +120,39 @@ class ApiService {
     }
 
     throw Exception('Failed to load orders: ${response.body}');
+  }
+
+  static Future<void> updateOrder({
+    required String id,
+    required Map<String, dynamic> order,
+  }) async {
+    final response = await http.put(
+      Uri.parse('$baseUrl/api/orders/$id'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(order),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update order: ${response.body}');
+    }
+  }
+
+  static Future<void> deleteOrder({
+    required String id,
+  }) async {
+    final response = await http.delete(
+      Uri.parse('$baseUrl/api/orders/$id'),
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete order: ${response.body}');
+    }
   }
 
   static Future<void> createProduct({

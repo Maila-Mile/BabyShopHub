@@ -40,6 +40,58 @@ namespace BabyShopHub.API.Controllers
             return Ok(response);
         }
 
+        [HttpPost]
+        public async Task<IActionResult> CreateUser(
+        [FromBody] UserCreateRequest request)
+        {
+            var fullName = request.FullName.Trim();
+            var email = request.Email.Trim().ToLowerInvariant();
+            var role = request.Role.Trim();
+
+            if (string.IsNullOrWhiteSpace(fullName))
+                return BadRequest(new { message = "Name is required." });
+
+            if (string.IsNullOrWhiteSpace(email))
+                return BadRequest(new { message = "Email is required." });
+
+            if (request.Password.Length < 6)
+                return BadRequest(new { message = "Password must be at least 6 characters." });
+
+            if (role != "User" && role != "Admin")
+                return BadRequest(new { message = "Invalid role." });
+
+            var existingUser = await _users
+                .Find(u => u.Email == email)
+                .FirstOrDefaultAsync();
+
+            if (existingUser != null)
+                return BadRequest(new { message = "Email is already registered." });
+
+            var user = new User
+            {
+                FullName = fullName,
+                Email = email,
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
+                Role = role,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            await _users.InsertOneAsync(user);
+
+            return Ok(new
+            {
+                message = "User created successfully!",
+                user = new
+                {
+                    user.Id,
+                    user.FullName,
+                    user.Email,
+                    user.Role,
+                    user.CreatedAt
+                }
+            });
+        }
+
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateUser(
         string id,

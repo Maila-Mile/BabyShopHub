@@ -1,9 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../services/api_service.dart';
 import '../../services/boutique_store.dart';
 import '../../widgets/boutique_chrome.dart';
+import '../admin/admin_dashboard_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _obscure = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -26,14 +28,44 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _signIn() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    ShopScope.read(context).signIn(
-      email: _emailCtrl.text.trim(),
-    );
+    setState(() => _loading = true);
 
-    Navigator.pop(context);
+    try {
+      final result = await ApiService.login(
+        email: _emailCtrl.text.trim(),
+        password: _passCtrl.text,
+      );
+
+      if (!mounted) return;
+
+      final user = result['user'];
+      final role = user['role'].toString().toLowerCase();
+
+      ShopScope.read(context).signIn(email: _emailCtrl.text.trim());
+
+      if (role == 'admin') {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const AdminDashboardScreen(),
+          ),
+        );
+      } else {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -160,7 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _passCtrl,
               obscureText: _obscure,
               textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
+              onFieldSubmitted: (_) => _signIn(),
               decoration: InputDecoration(
                 labelText: 'Password',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
@@ -177,15 +209,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              validator: (v) => (v == null || v.isEmpty)
-                  ? 'Enter your password'
-                  : null,
+              validator: (v) =>
+              (v == null || v.isEmpty) ? 'Enter your password' : null,
             ),
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _submit,
+                onPressed: _loading ? null : _signIn,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.royalPurple,
                   foregroundColor: AppColors.white,
@@ -195,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.login_rounded, size: 18),
-                label: const Text('Sign In'),
+                label: Text(_loading ? 'Signing In...' : 'Sign In'),
               ),
             ),
             const SizedBox(height: 14),

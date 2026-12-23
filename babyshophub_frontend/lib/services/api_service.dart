@@ -1,9 +1,12 @@
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  static const String baseUrl = 'http://10.0.2.2:5241';
+  // Web par localhost, Android emulator par 10.0.2.2
+  static const String baseUrl =
+      kIsWeb ? 'http://localhost:5241' : 'http://10.0.2.2:5241';
   static String? token;
 
   static Future<Map<String, dynamic>> register({

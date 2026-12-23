@@ -35,6 +35,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
     final initial = widget.initialCategory?.trim();
     _selectedCategory =
     (initial != null && initial.isNotEmpty) ? initial : 'All';
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ShopScope.read(context).loadProducts();
+    });
   }
 
   @override
@@ -44,6 +47,11 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   int _priceOf(dynamic product) {
+    try {
+      final value = product.currentPricePkr;
+      if (value is int) return value;
+    } catch (_) {}
+
     try {
       final value = product.pricePkr;
       if (value is int) return value;
@@ -65,7 +73,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     final query = _searchController.text.trim().toLowerCase();
 
-    final filtered = BoutiqueStore.products.where((product) {
+    final filtered = store.products.where((product) {
       final matchesCategory = _selectedCategory == 'All' ||
           product.category.toLowerCase() ==
               _selectedCategory.toLowerCase();
@@ -113,7 +121,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 _buildCategoryChips(),
                 const SizedBox(height: 20),
 
-                if (filtered.isEmpty)
+                if (store.isLoadingProducts && store.products.isEmpty)
+                  const Center(child: CircularProgressIndicator())
+                else if (store.productsError != null)
+                  Center(
+                    child: TextButton(
+                      onPressed: store.loadProducts,
+                      child: Text('${store.productsError} Dobara try karein'),
+                    ),
+                  )
+                else if (filtered.isEmpty)
                   _buildEmptyState()
                 else
                   GridView.builder(

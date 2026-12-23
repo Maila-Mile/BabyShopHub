@@ -1,4 +1,3 @@
-
 // lib/widgets/boutique_chrome.dart
 
 import 'package:flutter/material.dart';
@@ -779,6 +778,7 @@ class BoutiquePhoto extends StatelessWidget {
         width: width,
         height: height,
         fit: fit,
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         errorBuilder: (_, __, ___) => fallback(),
       );
     } else {
@@ -823,6 +823,11 @@ class BoutiqueProductCard extends StatelessWidget {
   });
 
   num _extractPrice() {
+    try {
+      final value = product.currentPricePkr;
+      if (value is num) return value;
+    } catch (_) {}
+
     try {
       final value = product.pricePkr;
       if (value is num) return value;

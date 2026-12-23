@@ -155,7 +155,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
             const SizedBox(width: 4),
             Text(
-              '${p.rating} (${p.reviews} reviews)',
+              p.reviews == 0
+                  ? 'No reviews yet'
+                  : '${p.rating} (${p.reviews} reviews)',
               style: GoogleFonts.nunito(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

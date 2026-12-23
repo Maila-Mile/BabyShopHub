@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../core/constants/app_colors.dart';
 import '../models/boutique_models.dart';
+import 'api_service.dart';
 
 class BoutiqueStore extends ChangeNotifier {
   static const String heroBabyMain =
@@ -70,128 +71,35 @@ class BoutiqueStore extends ChangeNotifier {
     ),
   ];
 
-  static const List<BoutiqueProduct> products = [
-    BoutiqueProduct(
-      id: 'p1',
-      name: 'Floral Cotton Frock',
-      category: 'Baby Girl',
-      currentPricePkr: 1999,
-      originalPricePkr: 2499,
-      discountPercent: 20,
-      rating: 4.9,
-      reviews: 124,
-      imageUrl:
-      'https://images.unsplash.com/photo-1518831959646-742c3a14ebf7?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Breathable floral cotton frock with soft lining and gentle shoulder ties for all-day comfort.',
-      sizes: ['3-6M', '6-12M', '12-18M', '18-24M'],
-    ),
-    BoutiqueProduct(
-      id: 'p2',
-      name: 'Boys Shirt & Shorts Set',
-      category: 'Baby Boy',
-      currentPricePkr: 1950,
-      originalPricePkr: 2295,
-      discountPercent: 15,
-      rating: 4.8,
-      reviews: 89,
-      imageUrl:
-      'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Crisp lightweight cotton shirt paired with tailored shorts for casual days and family outings.',
-      sizes: ['6-12M', '12-18M', '18-24M', '2-3Y'],
-    ),
-    BoutiqueProduct(
-      id: 'p3',
-      name: 'Cotton Summer Romper',
-      category: 'Baby Boy',
-      currentPricePkr: 1750,
-      originalPricePkr: 1945,
-      discountPercent: 10,
-      rating: 4.8,
-      reviews: 67,
-      imageUrl:
-      'https://images.unsplash.com/photo-1503919545889-aef636e10ad4?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Soft striped one-piece cotton romper with easy snap closures for quick changes.',
-      sizes: ['0-3M', '3-6M', '6-12M', '12-18M'],
-    ),
-    BoutiqueProduct(
-      id: 'p4',
-      name: 'Baby Summer Sandals',
-      category: 'Accessories',
-      currentPricePkr: 1650,
-      originalPricePkr: 1940,
-      discountPercent: 15,
-      rating: 4.7,
-      reviews: 54,
-      imageUrl:
-      'https://images.unsplash.com/photo-1515488042361-ee00e0ddd4e4?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Flexible lightweight summer sandals with cushioned sole and adjustable strap.',
-      sizes: ['0-6M', '6-12M', '12-18M'],
-    ),
-    BoutiqueProduct(
-      id: 'p5',
-      name: 'Sun Protection Hat',
-      category: 'Accessories',
-      currentPricePkr: 1450,
-      originalPricePkr: 1610,
-      discountPercent: 10,
-      rating: 4.9,
-      reviews: 103,
-      imageUrl:
-      'https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Woven sun hat with wide brim and soft chin strap to shade your baby outdoors.',
-      sizes: ['3-12M', '1-3Y'],
-    ),
-    BoutiqueProduct(
-      id: 'p6',
-      name: 'Comfort Stroller',
-      category: 'Newborn',
-      currentPricePkr: 18999,
-      originalPricePkr: 21999,
-      discountPercent: 14,
-      rating: 5.0,
-      reviews: 162,
-      imageUrl:
-      'https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Lightweight foldable boutique stroller with padded reclining seat and canopy shade.',
-      sizes: ['Standard'],
-    ),
-    BoutiqueProduct(
-      id: 'p7',
-      name: 'Soft Teddy Bear',
-      category: 'Toys',
-      currentPricePkr: 2999,
-      originalPricePkr: 3499,
-      discountPercent: 15,
-      rating: 4.9,
-      reviews: 141,
-      imageUrl:
-      'https://images.unsplash.com/photo-1556012018-50c5c0da73bf?auto=format&fit=crop&w=700&q=80',
-      description:
-      'Ultra-soft hypoallergenic plush teddy bear crafted for gentle cuddles and nursery decor.',
-      sizes: ['Medium 35cm', 'Large 50cm'],
-    ),
-    BoutiqueProduct(
-      id: 'p8',
-      name: 'Feeding Bottle',
-      category: 'Food',
-      currentPricePkr: 899,
-      originalPricePkr: 1099,
-      discountPercent: 18,
-      rating: 4.9,
-      reviews: 118,
-      imageUrl:
-      'https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=700&q=80',
-      description:
-      'BPA-free anti-colic feeding bottle with soft silicone nipple for comfortable feeding.',
-      sizes: ['150ml', '260ml'],
-    ),
-  ];
+  // Products ab database se (API ke zariye) aate hain.
+  List<BoutiqueProduct> _products = [];
+  bool _isLoadingProducts = false;
+  String? _productsError;
+
+  List<BoutiqueProduct> get products => List.unmodifiable(_products);
+  bool get isLoadingProducts => _isLoadingProducts;
+  String? get productsError => _productsError;
+
+  Future<void> loadProducts() async {
+    if (_isLoadingProducts) return;
+    _isLoadingProducts = true;
+    _productsError = null;
+    notifyListeners();
+
+    try {
+      final data = await ApiService.getProducts()
+          .timeout(const Duration(seconds: 10));
+      _products = data
+          .map((e) => BoutiqueProduct.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (e) {
+      debugPrint('Products load error: $e');
+      _productsError = 'Products load nahi ho sake.';
+    } finally {
+      _isLoadingProducts = false;
+      notifyListeners();
+    }
+  }
 
   String _selectedCategory = 'All';
   String _searchQuery = '';
@@ -200,10 +108,8 @@ class BoutiqueStore extends ChangeNotifier {
   String? _userName;
   String? _userEmail;
 
-  final Set<String> _wishlistIds = {'p1', 'p7'};
-  final List<BoutiqueCartItem> _cart = [
-    BoutiqueCartItem(product: products[0], size: '6-12M', quantity: 1),
-  ];
+  final Set<String> _wishlistIds = {};
+  final List<BoutiqueCartItem> _cart = [];
   final List<BoutiqueOrder> _orders = [
     BoutiqueOrder(
       orderId: 'BSH-1042',
@@ -228,7 +134,7 @@ class BoutiqueStore extends ChangeNotifier {
 
   List<BoutiqueCartItem> get cartItems => List.unmodifiable(_cart);
   List<BoutiqueOrder> get orders => List.unmodifiable(_orders);
-  int get wishlistCount => _wishlistIds.length;
+  int get wishlistCount => wishlistProducts.length;
   int get cartCount => _cart.fold(0, (sum, item) => sum + item.quantity);
   int get cartSubtotalPkr =>
       _cart.fold(0, (sum, item) => sum + item.totalPkr);
@@ -431,4 +337,4 @@ class ShopScope extends InheritedNotifier<BoutiqueStore> {
     assert(scope != null && scope.notifier != null, 'ShopScope not found');
     return scope!.notifier!;
   }
-}
+}

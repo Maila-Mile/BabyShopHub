@@ -143,6 +143,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _flashEnd = DateTime.now().add(const Duration(hours: 6));
     _startBannerAutoplay();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ShopScope.read(context).loadProducts();
+    });
   }
 
   void _startBannerAutoplay() {
@@ -237,8 +240,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
   }
 
-  List<BoutiqueProduct> _flashSalePicks() {
-    const all = BoutiqueStore.products;
+  List<BoutiqueProduct> _flashSalePicks(BoutiqueStore store) {
+    final all = store.products;
 
     final discounted = all
         .where((p) => _discountPercent(p) > 0)
@@ -256,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return store.filteredProducts;
     }
 
-    return BoutiqueStore.products;
+    return store.products;
   }
 
   int _gridCols(double width) {
@@ -277,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final isDesktop = width >= kBoutiqueDesktopBreakpoint;
     final gridCols = _gridCols(width);
-    final flash = _flashSalePicks();
+    final flash = _flashSalePicks(store);
     final justForYou = _justForYou(store);
     final horizontalPad = isDesktop ? 28.0 : 14.0;
 
@@ -479,7 +482,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: _CenteredMaxWidth(
                   maxWidth: _maxContentWidth,
                   horizontalPadding: horizontalPad,
-                  child: justForYou.isEmpty
+                  child: store.isLoadingProducts && store.products.isEmpty
+                      ? const Center(child: CircularProgressIndicator())
+                      : store.productsError != null
+                      ? Center(
+                    child: TextButton(
+                      onPressed: store.loadProducts,
+                      child: Text('${store.productsError} Dobara try karein'),
+                    ),
+                  )
+                      : justForYou.isEmpty
                       ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 36),
                     child: Center(

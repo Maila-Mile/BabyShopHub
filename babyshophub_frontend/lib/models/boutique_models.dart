@@ -51,6 +51,25 @@ class BoutiqueProduct {
     required this.description,
     required this.sizes,
   });
+
+  /// API (MongoDB) ke product JSON se object banata hai.
+  factory BoutiqueProduct.fromJson(Map<String, dynamic> json) {
+    final price = (json['price'] as num? ?? 0).round();
+
+    return BoutiqueProduct(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      category: json['category']?.toString() ?? '',
+      currentPricePkr: price,
+      originalPricePkr: price,
+      discountPercent: 0,
+      rating: 0,
+      reviews: 0,
+      imageUrl: json['imageUrl']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      sizes: const ['Standard'],
+    );
+  }
 }
 
 class BoutiqueCartItem {
@@ -90,4 +109,4 @@ class BoutiqueOrder {
   }) : createdAt = createdAt ?? placedAt ?? DateTime.now();
 
   DateTime get placedAt => createdAt;
-}
+}

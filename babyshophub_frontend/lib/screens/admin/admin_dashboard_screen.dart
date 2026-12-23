@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/api_service.dart';
 import 'manage_products_screen.dart';
 import 'manage_users_screen.dart';
+import 'manage_orders_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -179,6 +180,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               'Manage Orders',
               'View customer orders',
               Icons.receipt_long_outlined,
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ManageOrdersScreen(),
+                  ),
+                );
+              },
             ),
 
             _managementTile(

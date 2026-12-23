@@ -82,6 +82,21 @@ class ApiService {
     throw Exception('Failed to load users: ${response.body}');
   }
 
+  static Future<List<dynamic>> getOrders() async {
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/orders'),
+      headers: {
+        'Authorization': 'Bearer $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as List<dynamic>;
+    }
+
+    throw Exception('Failed to load orders: ${response.body}');
+  }
+
   static Future<void> createProduct({
     required String name,
     required String brand,

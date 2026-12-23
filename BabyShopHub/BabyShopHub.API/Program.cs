@@ -1,6 +1,7 @@
 using BabyShopHub.API.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using MongoDB.Driver;
 using System.Security.Claims;
 using System.Text;
 
@@ -12,7 +13,7 @@ builder.Services.AddControllers();
 // CORS for Flutter / client apps
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("FlutterPolicy", policy =>
     {
         policy.AllowAnyOrigin()
               .AllowAnyHeader()
@@ -53,6 +54,8 @@ builder.Services.AddSwaggerGen(options =>
 
 // MongoDB & Services
 builder.Services.AddSingleton<MongoDBService>();
+builder.Services.AddSingleton<IMongoDatabase>(serviceProvider =>
+    serviceProvider.GetRequiredService<MongoDBService>().Database);
 builder.Services.AddSingleton<DatabaseInitializer>();
 builder.Services.AddSingleton<OrderService>();
 
@@ -111,11 +114,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 
-app.UseCors("AllowAll");
+app.UseCors("FlutterPolicy");
 
-// IMPORTANT: Authentication before Authorization
+// Authentication before Authorization
 app.UseAuthentication();
 app.UseAuthorization();
 

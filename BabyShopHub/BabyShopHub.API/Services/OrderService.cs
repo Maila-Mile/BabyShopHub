@@ -9,12 +9,7 @@ public class OrderService
 
     public OrderService(MongoDBService mongoDBService)
     {
-        var client = new MongoClient(
-            Environment.GetEnvironmentVariable("MongoDb__ConnectionString")
-            ?? throw new InvalidOperationException("MongoDb__ConnectionString not configured")
-        );
-        var dbName = Environment.GetEnvironmentVariable("MongoDb__DatabaseName") ?? "BabyShopHub";
-        _ordersCollection = client.GetDatabase(dbName).GetCollection<Order>("orders");
+        _ordersCollection = mongoDBService.Database.GetCollection<Order>("orders");
     }
 
     public async Task<List<Order>> GetAllAsync() =>

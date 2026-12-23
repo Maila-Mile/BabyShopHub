@@ -1,8 +1,7 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
-import '../../services/boutique_store.dart';
+import '../../services/api_service.dart';
 import '../../widgets/boutique_chrome.dart';
 import 'login_screen.dart';
 
@@ -19,6 +18,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _obscure = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -28,15 +28,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_loading) return;
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    ShopScope.read(context).register(
-      name: _nameCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-    );
+    setState(() => _loading = true);
 
-    Navigator.pop(context);
+    try {
+      await ApiService.register(
+        fullName: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        password: _passCtrl.text,
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registration successful! Please sign in.'),
+        ),
+      );
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -151,9 +176,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 prefixIcon: Icon(Icons.person_outline_rounded),
               ),
               validator: (v) =>
-              (v == null || v.trim().isEmpty)
-                  ? 'Enter your name'
-                  : null,
+              (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -192,8 +215,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
               ),
-              validator: (v) =>
-              (v == null || v.length < 6)
+              validator: (v) => (v == null || v.length < 6)
                   ? 'Use at least 6 characters'
                   : null,
             ),
@@ -209,12 +231,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     borderRadius: BorderRadius.circular(18),
                   ),
                 ),
-                onPressed: _submit,
+                onPressed: _loading ? null : _submit,
                 icon: const Icon(
                   Icons.check_circle_outline_rounded,
                   size: 18,
                 ),
-                label: const Text('Create Account'),
+                label: Text(
+                  _loading ? 'Creating Account...' : 'Create Account',
+                ),
               ),
             ),
             const SizedBox(height: 14),
